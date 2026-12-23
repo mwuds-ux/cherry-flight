@@ -10,7 +10,7 @@ dialog::backdrop{background:#17122bbd}dialog h2{margin:0 0 12px;font-size:21px}d
 <a id="compose">Написать письмо</a>
 <p>Если почта не открылась, скопируй адрес.</p>
 <span id="address">mwudssuper@yandex.ru</span>
-<button id="copyEmail">Скопировать адрес</button><button id="back">Назад в игру</button></dialog><dialog id="board"><h2>Общий рейтинг</h2><form id="profile"><input id="nick" aria-label="Никнейм" placeholder="Твой ник" maxlength="18" required><button>Сохранить</button></form><p>Ник и лучший счёт видны всем.</p><p id="localStatus" style="font-weight:bold;color:#176853"></p><p id="statusLine" role="status"></p><p id="updated"></p><div id="scroll"><table><thead><tr><th>№</th><th>Игрок</th><th>Очки</th></tr></thead><tbody id="list"></tbody></table></div><button id="closeBoard">Назад</button></dialog>
+<button id="copyEmail">Скопировать адрес</button><button id="back">Назад в игру</button></dialog><dialog id="board"><h2>Общий рейтинг</h2><form id="profile"><input id="nick" aria-label="Никнейм" placeholder="Твой ник" maxlength="18" required><button>Сохранить</button></form><p>Ник и лучший счёт видны всем. Профиль привязан к этому браузеру.</p><p id="localStatus" style="font-weight:bold;color:#176853"></p><p id="statusLine" role="status"></p><p id="updated" style="font-size:12px"></p><div id="scroll"><table><thead><tr><th>№</th><th>Игрок</th><th>Очки</th></tr></thead><tbody id="list"></tbody></table></div><button id="closeBoard">Назад</button></dialog>
 <script>
 const cv=document.querySelector('canvas'),c=cv.getContext('2d'),img=new Image,ink='#351735',cream='#fff6d8',gold='#ffd245',red='#ed2859',R=Math.round,S=Math.sin;
 c.scale(2,2);
@@ -42,7 +42,7 @@ try{won=Number(localStorage.bosovWon)||0}catch{}
 function rank(n){return ranks[levels.filter(x=>x<=n).length-1]}
 function notify(s){toast=s;until=t+1.6}
 function save(){best=Math.max(score,best);try{localStorage.barBosovBest=best;localStorage.bosovWon=won}catch{}}
-function point(){score++;if(levels.includes(score)){notify(rank(score));save();burst(95,y,22,gold)}}
+function point(){score++;record(true);if(levels.includes(score)){notify(rank(score));save();burst(95,y,22,gold)}}
 function silence(){try{window.speechSynthesis.cancel()}catch{}}
 function speak(){
 if(mute)return;
@@ -189,7 +189,7 @@ levels.forEach((n,i)=>{let z=104+39*i,ok=best>=n;rect(31,z-16,298,33,ok?'#c5efd1
 label('ПОБЕДЫ НАД БОССАМИ',180,322,17,ink);
 names.forEach((s,i)=>{box(34,359+i*54,292,43,'#14634e');label((won&1<<(i*2)?'★ ':'')+s,180,382+i*54,16,cream)});
 box(74,534,212,44,red);label('НАЗАД',180,558,18)}
-function home(){save();boss=null;quiz=null;fallen=[];face=tear=0;lives=3;safe=0;silence();until=0;mode='menu';gates=[];bits=[];shot=null;d=0}
+function home(){if(score>0)record();save();boss=null;quiz=null;fallen=[];face=tear=0;lives=3;safe=0;silence();until=0;mode='menu';gates=[];bits=[];shot=null;d=0}
 function backdrop(){
 rect(0,0,360,640,'#f1faf6');
 const green='#345751',grid='#a1b3ac',cols=[0,24,122,176,235,291,360],names=['','Позиция','План','Факт','Откл.','Сумма'];
@@ -259,7 +259,7 @@ if((quiz&&mode!=='pause')||mode==='dying'||board.open)return;if(mode==="career")
 if(mode==='pause'){mode='play';return}
 if(mode!=='play'){boss=null;threshold=30;beat=clock=until=0;mode='play';lives=3;fallen=[];tear=0;schedule();safe=0;shot=null;reason='';serial=score=passed=d=0;y=310;bits=[];gates=[{x:380,y:304,g:236}];}
 if(boss&&boss.age<0)return;face=t+.19;v=-248;burst(78,y,5,cream);tone(350,830)}
-function pause(){if(mode==='play'){mode='pause';silence()}else if(mode==='pause'){unlock();mode='play'}}
+function pause(){if(mode==='play'){mode='pause';if(score>0)record();silence()}else if(mode==='pause'){unlock();mode='play'}}
 cv.onpointerdown=e=>{e.preventDefault();let b=cv.getBoundingClientRect(),X=(e.clientX-b.left)*360/b.width,Y=(e.clientY-b.top)*640/b.height;if(!e.isPrimary||mode==='dying')return
 if(mode==='career'){if(Y>526)home();return}
 if(quiz&&mode==='play'){if(X>=49&&X<=311){if(Y>=376&&Y<=429)answer(0);if(Y>=440&&Y<=493)answer(1)}return}
@@ -304,6 +304,7 @@ try{profile=JSON.parse(localStorage.bosovProfile||'{}')||{}}catch{}
 if(!profile.token)profile.token=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
 profile.nick=profile.nick||''
 profile.best=Number.isSafeInteger(profile.best)?profile.best:-1
+if(profile.nick&&profile.best<0){profile.best=0;profile.pending=true}
 if(best>0&&best>profile.best){profile.best=best;profile.pending=true}
 function persist(){
  try{
@@ -321,7 +322,7 @@ function renderRows(rows){
  list.replaceChildren()
  for(const row of rows){
   const tr=list.insertRow()
-  if(row.mine)tr.className='mine'
+  if(row.mine){tr.className="mine";requestAnimationFrame(()=>{if(board.open&&tr.isConnected)tr.scrollIntoView({block:"nearest"})})}
   for(const x of [row.place,row.nick,row.score])tr.insertCell().textContent=x
  }
 }
@@ -330,7 +331,7 @@ const relayURL='https://boss-score-bridge.lovable.app/api/scores'
 const updated=el('updated')
 const publicJwk={"kty":"RSA","n":"5DINtGePT_6PtQKKu7W4ZwMY0LmjSIZplUatqJ7Skc4SmknW_TUr9m48x0rZP6MkfiLnI3iOVpMRLhdJJIMPmam-bPy1-_ThV7ZzatEa6F-ObyMWUjKAWfpY18yYqgVNt3AJXKLBtVCsfCEkDUL0voKNl9I2Oz95ThsTJc7PpPjdAf50QR9QSWZOuUBXJgCbTKu-BW-_4m77M1VckjCUsbGQK6cMnB5LGMtpH6gE41lTUrAVI7OKYMXBrkPx-HkWLRi-64fAdy09gY_O0uSNaPnis-nHxc46HQ2vwMBeAV94ILST6CM9CtpZ-y5c5WVxSLl-kM38l3d2f4-tsR1wUQ","e":"AQAB"}
 let preferred=(!relayURL||location.origin===new URL(directURL).origin)?directURL:relayURL
-const bundled={"at":1798035207031,"rows":[{"place":1,"nick":"JoePeach","score":124},{"place":2,"nick":"Бывший Модульщик","score":25}]}
+const bundled={"at":1798047791446,"rows":[{"place":1,"nick":"JoePeach","score":124},{"place":2,"nick":"Перфокабан","score":67},{"place":3,"nick":"Бывший Модульщик","score":30},{"place":4,"nick":"Test","score":1}]}
 let lastView=0,liveSinceOpen=false,mirrorNext=0
 function displayScores(rows,at,source){
  if(!Number.isFinite(at)||!Array.isArray(rows)||!rows.length)return
@@ -357,7 +358,7 @@ async function loadMirror(){
  const res=await fetch('https://raw.githubusercontent.com/mwuds-ux/cherry-flight/main/leaderboard.json',{cache:'no-store',credentials:'omit',signal:ctl.signal})
  if(!res.ok)return
  const data=await res.json()
- if(!Number.isSafeInteger(data.at)||!Array.isArray(data.rows)||!data.rows.length||data.rows.length>100||!data.rows.every((r,i)=>r.place===i&&typeof r.nick==='string'&&Number.isSafeInteger(r.score)))return
+ if(!Number.isSafeInteger(data.at)||!Array.isArray(data.rows)||!data.rows.length||data.rows.length>100||!data.rows.every((r,i)=>r.place===i+1&&typeof r.nick==='string'&&Number.isSafeInteger(r.score)))return
  if(!liveSinceOpen&&data.at>lastView){
  displayScores(data.rows,data.at,'copy')
  try{localStorage.bosovMirror=JSON.stringify(data)}catch{}
@@ -370,41 +371,125 @@ async function seal(data){
  const bytes=await crypto.subtle.encrypt({name:'RSA-OAEP'},await keyPromise,new TextEncoder().encode(JSON.stringify(data)))
  return {sealed:btoa(String.fromCharCode(...new Uint8Array(bytes)))}
 }
-async function exchange(url,data){
- const ctl=new AbortController()
- const timer=setTimeout(()=>ctl.abort(),10000)
- try{
- const init={method:'GET',signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'}
- if(data){
-  init.method='POST'
-  init.headers={'Content-Type':'text/plain;charset=UTF-8'}
-  init.body=JSON.stringify(url===relayURL?await seal(data):data)
-  init.keepalive=true
- }
- const response=await fetch(url,init)
- if(!response.ok)throw Object.assign(Error('sync'),{status:response.status})
- const rows=await response.json()
+const frameRoute='embedded',bridgeOrigin=new URL(relayURL).origin
+function viaFrame(body,signal){
+ return new Promise((resolve,reject)=>{
+  const frame=document.createElement('iframe')
+  const id=Array.from(crypto.getRandomValues(new Uint32Array(3))).join('')
+  frame.hidden=true;frame.title='Синхронизация рейтинга';frame.referrerPolicy='no-referrer'
+  const finish=(res,err)=>{
+   frame.remove();removeEventListener('message',onMessage)
+   signal.removeEventListener('abort',cancel)
+   err?reject(err):resolve(res)
+  }
+  const cancel=()=>finish(null,Error('timeout'))
+  function onMessage(e){
+   if(e.origin!==bridgeOrigin||e.source!==frame.contentWindow||e.data?.type!=='bosov-result'||e.data.id!==id)return
+   finish(e.data)
+  }
+  signal.addEventListener('abort',cancel,{once:true})
+  addEventListener('message',onMessage)
+  frame.onload=()=>frame.contentWindow?.postMessage({type:'bosov-sync',id,body},bridgeOrigin)
+  frame.onerror=cancel;frame.src=bridgeOrigin+'/score-sync.html'
+  document.body.append(frame)
+ })
+}
+function checked(rows,data){
  if(!Array.isArray(rows)||!rows.every(r=>Number.isSafeInteger(r.place)&&typeof r.nick==='string'&&Number.isSafeInteger(r.score)))throw Error('invalid response')
  if(data?.score!==undefined&&!rows.some(r=>r.mine&&r.nick===data.nick&&r.score>=data.score))throw Error('no acknowledgement')
  return rows
- }finally{clearTimeout(timer)}
 }
-async function send(data){
- const first=preferred,second=first===directURL?relayURL:directURL
- try{return await exchange(first,data)}
- catch(err){
-  if(err.status===429||!second||second===first)throw err
-  const rows=await exchange(second,data)
-  preferred=second
-  return rows
+async function exchange(url,data,signal){
+ const body=data?JSON.stringify(url===directURL?data:await seal(data)):null
+ if(signal.aborted)throw Error('timeout')
+ let status,rows
+ if(url===frameRoute){
+  ;({status,rows}=await viaFrame(body,signal))
+ }else{
+  const init={method:'GET',signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'}
+  if(data)Object.assign(init,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body,keepalive:true})
+  const response=await fetch(url,init)
+  status=response.status
+  if(response.ok)rows=await response.json()
+ }
+ if(status!==200)throw Object.assign(Error('sync'),{status})
+ return checked(rows,data)
+}
+let lastRoute=''
+function send(data,only){
+ const routes=only?[only]:[...new Set([preferred,relayURL,directURL,...(location.origin==='https://mwuds-ux.github.io'&&document.createElement?[frameRoute]:[])])]
+ return new Promise((resolve,reject)=>{
+  const ctl=new AbortController()
+  let running=0,done=false,next,issue
+  const stop=setTimeout(()=>end(null,issue||Error('timeout')),11000)
+  function end(rows,err){
+   if(done)return
+   done=true;clearTimeout(stop);clearTimeout(next);ctl.abort()
+   if(err)reject(err);else resolve(rows)
+  }
+  function launch(){
+   clearTimeout(next)
+   if(done)return
+   if(!routes.length){if(!running)end(null,issue||Error('offline'));return}
+   const url=routes.shift()
+   running++
+   if(routes.length)next=setTimeout(launch,1400)
+   exchange(url,data,ctl.signal).then(rows=>{
+    if(done)return
+    if(!only&&data)preferred=url
+    if(data)lastRoute=url===relayURL?'L':url===directURL?'D':'F'
+    end(rows)
+   },err=>{
+    if(done)return
+    if(err.status===429)return end(null,err)
+    if(!issue||err.status)issue=err
+    running--;launch()
+   })
+  }
+  launch()
+ })
+}
+let revision=0,reading=false,readTimer
+function publishRows(rows){
+ liveSinceOpen=true
+ displayScores(rows,Date.now(),'live')
+ try{localStorage.bosovLastBoard=JSON.stringify(rows);localStorage.bosovLastSync=lastView}catch{}
+}
+// A delayed POST must never prevent players from seeing current public scores.
+async function refreshPublic(){
+ clearTimeout(readTimer)
+ if(reading||!board.open||document.hidden)return
+ const version=revision
+ reading=true
+ try{
+  const rows=await send(null)
+  if(version!==revision)return
+  publishRows(rows)
+  if(!profile.nick)statusLine.textContent=profile.best>=0?'Укажи ник, чтобы добавить рекорд.':'Топ-100 игроков'
+ }catch{
+  if(version!==revision)return
+  liveSinceOpen=false
+  if(lastView)updated.textContent='Копия от '+new Date(lastView).toLocaleString('ru-RU')
+  if(!profile.nick)statusLine.textContent='Таблица не обновилась. Повторим автоматически.'
+  loadMirror()
+ }finally{
+  reading=false
+  if(board.open&&!document.hidden&&(!profile.nick||pending()))readTimer=setTimeout(refreshPublic,15000)
  }
 }
-function record(){
+let checkpoint
+function record(defer=false){
  const next=Math.max(profile.best,score)
  if(next===profile.best&&!profile.pending)return
  profile.best=next;profile.pending=true;persist()
+ if(!profile.nick)return
+ if(defer){
+  if(!checkpoint)checkpoint=setTimeout(()=>{checkpoint=null;if(pending())syncBoard(true)},5000)
+  return
+ }
+ clearTimeout(checkpoint);checkpoint=null
  if(active)requested=true
- if(profile.nick)syncBoard()
+ else syncBoard()
 }
 function pending(){return !!(profile.pending&&profile.nick&&profile.best>=0)}
 function later(ms){
@@ -414,40 +499,37 @@ function later(ms){
 }
 async function syncBoard(quiet=false){
  clearTimeout(retryTimer)
- if(active)return
+ if(active||!profile.nick)return
  active=true
  const {token,nick:name,best:points}=profile
  const writing=pending()
- const data=writing?{token,nick:name,score:points}:name&&points>=0?{token,lookup:true}:name?{nick:name,check:true}:null
+ const data=writing?{token,nick:name,score:points}:{token,lookup:true}
  showLocal()
- if(!quiet)statusLine.textContent=writing?'Сохраняем рекорд…':'Обновляем таблицу…'
- const notice=setTimeout(()=>{
-  if(writing)statusLine.textContent='Рекорд на устройстве. Ждём подтверждения сервера.'
- },3500)
- let delay=20000
+ if(!quiet)statusLine.textContent=writing?'Сохраняем рекорд…':'Проверяем место…'
+ let delay=15000
  try{
   const rows=await send(data)
   failures=0
   if(profile.nick!==name||profile.best!==points){requested=true;return}
   const mine=rows.find(row=>row.mine)
-  if(mine){
-   profile.best=Math.max(mine.score,profile.best)
-   if(mine.nick===name&&mine.score>=points)profile.pending=false
-   persist()
-   showLocal()
-  }else if(name&&points>=0&&!writing){profile.pending=true;persist();requested=true}
-  liveSinceOpen=true
-  displayScores(rows,Date.now(),'live')
-  try{localStorage.bosovLastBoard=JSON.stringify(rows);localStorage.bosovLastSync=lastView}catch{}
-  statusLine.textContent=mine?'В общем рейтинге · '+mine.place+' место · '+mine.score+' очк.':name?'Ник сохранён. Очки появятся после первого забега.':points>=0?'Укажи ник, чтобы добавить рекорд.':'Топ-100 игроков'
+  revision++
+  publishRows(rows)
+  if(!mine||mine.score<points||mine.nick!==name){
+   profile.pending=true;persist();requested=true;return
+  }
+  profile.best=mine.score
+  profile.pending=false
+  if(best<mine.score){best=mine.score;try{localStorage.barBosovBest=best}catch{}}
+  persist();showLocal()
+  if(pending()){requested=true;return}
+  statusLine.textContent='В общем рейтинге · '+mine.place+' место · '+mine.score+' очк.'
+  updated.textContent+=' · '+lastRoute
  }catch(e){
-  liveSinceOpen=false
-  if(lastView)updated.textContent='Копия от '+new Date(lastView).toLocaleString('ru-RU')
-  if(board.open)loadMirror()
-  delay=e.status===429?65000:[5000,15000,30000,60000,120000][Math.min(failures++,4)]
-  statusLine.textContent=pending()?'Рекорд ждёт отправки. Повторим автоматически.':'Не удалось обновить таблицу. Повторим автоматически.'
+  if(board.open&&!reading)refreshPublic()
+  delay=e.status===429?65000:[5000,15000,30000,60000][Math.min(failures++,3)]
+  statusLine.textContent=(pending()?'Рекорд на устройстве. Сервер пока не подтвердил запись.':'Не удалось проверить место.')+' Повторим автоматически.'+(e.status?' Код '+e.status:'')
  }finally{
-  clearTimeout(notice);active=false
+  active=false
   if(requested){requested=false;if(pending()||board.open)return syncBoard()}
   later(delay)
  }
@@ -456,14 +538,15 @@ function showBoard(){
  nick.value=profile.nick
  initialRows()
  board.showModal();showLocal()
- if(active)statusLine.textContent=pending()?'Сохраняем рекорд…':'Обновляем таблицу…'
+ statusLine.textContent=pending()?'Сохраняем рекорд…':'Обновляем таблицу…'
+ refreshPublic()
  syncBoard()
 }
 el('profile').onsubmit=e=>{
  e.preventDefault()
  const value=nick.value.trim().normalize('NFC')
  if(!/^[-а-яА-ЯёЁa-zA-Z0-9_. ]{1,18}$/.test(value)){statusLine.textContent='Нужны буквы, цифры, пробел, точка, дефис или _';return}
- profile.nick=value;profile.pending=profile.best>=0;persist();showLocal();failures=0
+ profile.nick=value;profile.best=Math.max(0,profile.best,best);profile.pending=true;persist();showLocal();failures=0
  if(active){requested=true;statusLine.textContent='Сохраняем…';return}
  syncBoard()
 }
@@ -481,11 +564,32 @@ addEventListener('storage',e=>{
  if(board.open&&!profile.pending)later(1500)
  }catch{}
 })
-function resumeBoard(){if(!active&&(pending()||board.open)){failures=0;syncBoard(true)}}
+function resumeBoard(){if(board.open)refreshPublic();if(!active&&(pending()||board.open)){failures=0;syncBoard(true)}}
 addEventListener('online',resumeBoard)
 addEventListener('pageshow',e=>{if(e.persisted)resumeBoard()})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeBoard()})
-if(pending())syncBoard()
+if(location.hash==='#sync-test')runDiagnostics()
+else if(profile.nick)syncBoard(true)
+async function runDiagnostics(){
+ const panel=document.createElement('pre')
+ panel.style='position:fixed;inset:10%;background:white;color:black;padding:16px;line-height:1.6;overflow:auto;white-space:pre-wrap;z-index:5'
+ document.body.append(panel)
+ panel.textContent='Проверка связи · отдельная тестовая таблица\n'
+ await Promise.all([relayURL,frameRoute,directURL].map(async(url,i)=>{
+  const label=['Lovable','Встроенный канал','Прямой'][i]
+  const token=String(i+1).padStart(32,'0')
+  const probe={token,probe:true}
+  try{
+   const before=(await send({...probe,lookup:true},url)).find(r=>r.mine)?.score||0
+   const goal=before+2
+   for(const score of [goal-1,goal])await send({...probe,nick:'Проверка',score},url)
+   const result=(await send({...probe,lookup:true},url)).find(r=>r.mine)
+   if(result?.score!==goal||result.nick!=='Проверка')throw Error('readback')
+   panel.textContent+=label+' · OK · '+before+' → '+(goal-1)+' → '+result.score+' · прочитано с сервера\n'
+  }catch(e){panel.textContent+=label+' · ошибка '+(e.status||e.message)+'\n'}
+ }))
+ panel.textContent+='Готово'
+}
 function draw(){
 if(ideas.hidden!==(mode!=='menu'))ideas.hidden=mode!=='menu';
 backdrop();rect(0,65,360,575,"#36414e20");if(mode==="career")return career();
