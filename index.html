@@ -327,10 +327,11 @@ function renderRows(rows){
  }
 }
 const directURL='https://cherry-flight-mwuds.snowy-raven-2483.chatgpt.site/scores'
+const googleURL='https://script.google.com/macros/s/AKfycbxGnINxOgmQy3XG72RhLbdhBV_DaFBROaAIW01ZTBUZm3RZE7lrhaKarB5ftvKe4ZFZjg/exec'
 const relayURL='https://boss-score-bridge.lovable.app/api/scores'
 const updated=el('updated')
 const publicJwk={"kty":"RSA","n":"5DINtGePT_6PtQKKu7W4ZwMY0LmjSIZplUatqJ7Skc4SmknW_TUr9m48x0rZP6MkfiLnI3iOVpMRLhdJJIMPmam-bPy1-_ThV7ZzatEa6F-ObyMWUjKAWfpY18yYqgVNt3AJXKLBtVCsfCEkDUL0voKNl9I2Oz95ThsTJc7PpPjdAf50QR9QSWZOuUBXJgCbTKu-BW-_4m77M1VckjCUsbGQK6cMnB5LGMtpH6gE41lTUrAVI7OKYMXBrkPx-HkWLRi-64fAdy09gY_O0uSNaPnis-nHxc46HQ2vwMBeAV94ILST6CM9CtpZ-y5c5WVxSLl-kM38l3d2f4-tsR1wUQ","e":"AQAB"}
-let preferred=(!relayURL||location.origin===new URL(directURL).origin)?directURL:relayURL
+let preferred=googleURL
 const bundled={"at":1798048397362,"rows":[{"place":1,"nick":"JoePeach","score":124},{"place":2,"nick":"Твой дед","score":111},{"place":3,"nick":"Перфокабан","score":85},{"place":4,"nick":"Бывший Модульщик","score":30},{"place":5,"nick":"Test","score":1}]}
 let lastView=0,liveSinceOpen=false,mirrorNext=0
 function displayScores(rows,at,source){
@@ -415,15 +416,16 @@ async function exchange(url,data,signal){
   status=response.status
   if(response.ok)rows=await response.json()
  }
+ if(url===googleURL&&Number.isInteger(rows?.status))status=rows.status
  if(status!==200)throw Object.assign(Error('sync'),{status})
  return checked(rows,data)
 }
 function send(data,only){
- const routes=only?[only]:[...new Set([preferred,relayURL,directURL,...(location.origin==='https://mwuds-ux.github.io'&&document.createElement?[frameRoute]:[])])]
+ const routes=only?[only]:[...new Set([preferred,googleURL,directURL,relayURL,...(location.origin==='https://mwuds-ux.github.io'&&document.createElement?[frameRoute]:[])])]
  return new Promise((resolve,reject)=>{
   const ctl=new AbortController()
   let running=0,done=false,next,issue
-  const stop=setTimeout(()=>end(null,issue||Error('timeout')),11000)
+  const stop=setTimeout(()=>end(null,issue||Error('timeout')),17000)
   function end(rows,err){
    if(done)return
    done=true;clearTimeout(stop);clearTimeout(next);ctl.abort()
@@ -435,10 +437,10 @@ function send(data,only){
    if(!routes.length){if(!running)end(null,issue||Error('offline'));return}
    const url=routes.shift()
    running++
-   if(routes.length)next=setTimeout(launch,1400)
+   if(routes.length)next=setTimeout(launch,url===googleURL?3200:1400)
    exchange(url,data,ctl.signal).then(rows=>{
     if(done)return
-    if(!only&&data)preferred=url
+    if(!only&&data&&url===googleURL)preferred=url
     end(rows)
    },err=>{
     if(done)return
@@ -570,15 +572,16 @@ function resumeBoard(){if(board.open)refreshPublic();if(!active&&(pending()||boa
 addEventListener('online',resumeBoard)
 addEventListener('pageshow',e=>{if(e.persisted)resumeBoard()})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeBoard()})
-if(location.hash==='#sync-test')runDiagnostics()
+if(location.hash==='#sync-test'||location.hash==='#google-test')runDiagnostics()
 else if(profile.nick)syncBoard(true)
 async function runDiagnostics(){
  const panel=document.createElement('pre')
  panel.style='position:fixed;inset:10%;background:white;color:black;padding:16px;line-height:1.6;overflow:auto;white-space:pre-wrap;z-index:5'
  document.body.append(panel)
  panel.textContent='Проверка связи · отдельная тестовая таблица\n'
- await Promise.all([relayURL,frameRoute,directURL].map(async(url,i)=>{
-  const label=['Lovable','Встроенный канал','Прямой'][i]
+ await Promise.all([googleURL,frameRoute,directURL].map(async(url,i)=>{
+  if(location.hash==='#google-test'&&i!==0)return
+  const label=['Google','Встроенный канал','Прямой'][i]
   const token=String(i+1).padStart(32,'0')
   const probe={token,probe:true}
   try{
