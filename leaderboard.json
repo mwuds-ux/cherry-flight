@@ -1,9 +1,9 @@
 {
-  "at": 1798048397362,
+  "at": 1798050962690,
   "rows": [
     {
       "place": 1,
-      "nick": "JoePeach",
+      "nick": "JoePeach1",
       "score": 124
     },
     {
@@ -23,8 +23,18 @@
     },
     {
       "place": 5,
+      "nick": "Test 2.1",
+      "score": 30
+    },
+    {
+      "place": 6,
       "nick": "Test",
       "score": 1
+    },
+    {
+      "place": 7,
+      "nick": "абракадабра",
+      "score": 0
     }
   ]
 }
