@@ -333,14 +333,44 @@ const endpoint='https://cherry-flight-mwuds.snowy-raven-2483.chatgpt.site/scores
 const host=new URL(endpoint).origin
 const alternate=el('alternate'),updated=el('updated')
 let preferBridge=false
-function stamp(){
- const last=Number(localStorage.bosovLastSync)
- updated.textContent=last?'Данные на '+new Date(last).toLocaleString('ru-RU'):''
+const bundled={"at":1798035207031,"rows":[{"place":1,"nick":"JoePeach","score":124},{"place":2,"nick":"Бывший Модульщик","score":25}]}
+let lastView=0,liveSinceOpen=false,mirrorNext=0
+function displayScores(rows,at,source){
+ if(!Number.isFinite(at)||!Array.isArray(rows)||!rows.length)return
+ if(source!=='live'&&(at<=lastView||liveSinceOpen))return
+ lastView=at
+ renderRows(rows)
+ updated.textContent=(source==='live'?'Обновлено ':'Копия от ')+new Date(at).toLocaleString('ru-RU')
+}
+function initialRows(){
+ liveSinceOpen=false;lastView=0
+ displayScores(bundled.rows,bundled.at,'copy')
+ try{
+ const cached=JSON.parse(localStorage.bosovLastBoard||'[]')
+ displayScores(cached,Number(localStorage.bosovLastSync),'copy')
+ const saved=JSON.parse(localStorage.bosovMirror||'null')
+ if(saved)displayScores(saved.rows,saved.at,'copy')
+ }catch{}
+}
+async function loadMirror(){
+ if(Date.now()<mirrorNext)return
+ mirrorNext=Date.now()+60000
+ const ctl=new AbortController(),watch=setTimeout(()=>ctl.abort(),7000)
+ try{
+ const res=await fetch('https://raw.githubusercontent.com/mwuds-ux/cherry-flight/main/leaderboard.json',{cache:'no-store',credentials:'omit',signal:ctl.signal})
+ if(!res.ok)return
+ const data=await res.json()
+ if(!Number.isSafeInteger(data.at)||!Array.isArray(data.rows)||!data.rows.length||data.rows.length>100||!data.rows.every((r,i)=>r.place===i&&typeof r.nick==='string'&&Number.isSafeInteger(r.score)))return
+ if(!liveSinceOpen&&data.at>lastView){
+ displayScores(data.rows,data.at,'copy')
+ try{localStorage.bosovMirror=JSON.stringify(data)}catch{}
+ }
+ }catch{}finally{clearTimeout(watch)}
 }
 function bridge(init,manual){
  return new Promise((resolve,reject)=>{
  let frame,peer,done=false
- const limit=setTimeout(()=>finish(),manual?44000:9500)
+ const limit=setTimeout(()=>finish(),manual?44000:6500)
  function finish(rows){
   if(done)return
   done=true;clearTimeout(limit)
@@ -370,12 +400,12 @@ function bridge(init,manual){
 async function direct(init){
  const c=new AbortController(),stop=()=>c.abort()
  init.signal.addEventListener('abort',stop,{once:true})
- const timer=setTimeout(stop,6500)
+ const timer=setTimeout(stop,4500)
  try{
  const r=await fetch(endpoint,{...init,signal:c.signal})
  if(!r.ok)throw Object.assign(Error(),{status:r.status})
  const rows=await r.json()
- if(!Array.isArray(rows))throw Error()
+ if(!Array.isArray(rows)||!rows.length)throw Error()
  return rows
  }finally{clearTimeout(timer);init.signal.removeEventListener('abort',stop)}
 }
@@ -399,7 +429,8 @@ async function syncBoard(checkNick=false,manual=false,auto=false){
  const {token,nick:name,best:points}=profile
  const post=!!name&&points>=0
  showLocal()
- if(!auto)statusLine.textContent=post?'Отправляем рекорд…':'Загружаем рейтинг…'
+ if(board.open&&!liveSinceOpen)loadMirror()
+ if(!auto)statusLine.textContent=post?'Отправляем рекорд…':'Проверяем обновления…'
  let error='',wait=0
  try{
   const init={signal:controller.signal,credentials:'omit',cache:'no-store'}
@@ -410,9 +441,9 @@ async function syncBoard(checkNick=false,manual=false,auto=false){
   }
   const rows=await transport(init,manual)
   if(active!==controller)return
-  if(!Array.isArray(rows))throw Error()
-  alternate.style.display="none";renderRows(rows)
-  try{localStorage.bosovLastBoard=JSON.stringify(rows);localStorage.bosovLastSync=Date.now();stamp()}catch{}
+  if(!Array.isArray(rows)||!rows.length)throw Error()
+  alternate.style.display="none";liveSinceOpen=true;displayScores(rows,Date.now(),"live")
+  try{localStorage.bosovLastBoard=JSON.stringify(rows);localStorage.bosovLastSync=lastView}catch{}
   if(post){
    const mine=rows.find(row=>row.mine&&row.nick===name&&row.score>=points)
    if(!mine){error='Сервер не подтвердил рекорд.';throw Error()}
@@ -426,9 +457,12 @@ async function syncBoard(checkNick=false,manual=false,auto=false){
   if(location.origin!==host)alternate.style.display='block'
   if(e.status===429){wait=65000;error='Слишком много запросов.'}
   if(e.status===400)error='Проверь ник и рекорд.'
+  liveSinceOpen=false
+  if(lastView)updated.textContent='Копия от '+new Date(lastView).toLocaleString('ru-RU')
+  if(board.open)loadMirror()
   const reason=error||(controller.signal.aborted?'Сервер долго не отвечает.':navigator.onLine===false?'Нет интернета.':'Сервер рейтинга недоступен.')
   if(post){profile.pending=true;persist();showLocal()}
-  statusLine.textContent=reason+(post?' Рекорд ожидает отправки.':'')+(list.rows.length?' Показана последняя таблица.':'')
+  statusLine.textContent=reason+(post?' Рекорд ожидает отправки.':'')
   if((post||board.open)&&navigator.onLine!==false){
    const delay=wait||[3000,8000,20000,45000,90000][Math.min(4,failures)]
    failures++;retryTimer=setTimeout(()=>{if(!document.hidden&&(board.open||profile.pending&&profile.nick))syncBoard()},delay)
@@ -437,7 +471,7 @@ async function syncBoard(checkNick=false,manual=false,auto=false){
 }
 function showBoard(){
  nick.value=profile.nick
- try{stamp();renderRows(JSON.parse(localStorage.bosovLastBoard||'[]'))}catch{}
+ initialRows()
  board.showModal();syncBoard()
 }
 el('profile').onsubmit=e=>{
