@@ -10,7 +10,7 @@ dialog::backdrop{background:#17122bbd}dialog h2{margin:0 0 12px;font-size:21px}d
 <a id="compose">Написать письмо</a>
 <p>Если почта не открылась, скопируй адрес.</p>
 <span id="address">mwudssuper@yandex.ru</span>
-<button id="copyEmail">Скопировать адрес</button><button id="back">Назад в игру</button></dialog><dialog id="board"><h2>Общий рейтинг</h2><form id="profile"><input id="nick" aria-label="Никнейм" placeholder="Твой ник" maxlength="18" required><button>Сохранить</button></form><p>Ник и лучший счёт видны всем. Профиль привязан к браузеру.</p><p id="localStatus" style="font-weight:bold;color:#176853"></p><p id="statusLine" role="status"></p><div id="scroll"><table><thead><tr><th>№</th><th>Игрок</th><th>Очки</th></tr></thead><tbody id="list"></tbody></table></div><button id="refresh">Обновить / повторить</button><button id="closeBoard">Назад</button></dialog>
+<button id="copyEmail">Скопировать адрес</button><button id="back">Назад в игру</button></dialog><dialog id="board"><h2>Общий рейтинг</h2><form id="profile"><input id="nick" aria-label="Никнейм" placeholder="Твой ник" maxlength="18" required><button>Сохранить</button></form><p>Ник и лучший счёт видны всем. Профиль привязан к браузеру.</p><p id="localStatus" style="font-weight:bold;color:#176853"></p><p id="statusLine" role="status"></p><p id="updated"></p><div id="scroll"><table><thead><tr><th>№</th><th>Игрок</th><th>Очки</th></tr></thead><tbody id="list"></tbody></table></div><button id="refresh">Обновить / повторить</button><button id="alternate" style="display:none">Синхронизировать в отдельном окне</button><button id="closeBoard">Назад</button></dialog>
 <script>
 const cv=document.querySelector('canvas'),c=cv.getContext('2d'),img=new Image,ink='#351735',cream='#fff6d8',gold='#ffd245',red='#ed2859',R=Math.round,S=Math.sin;
 c.scale(2,2);
@@ -330,14 +330,76 @@ function record(){
  if(profile.nick)syncBoard()
 }
 const endpoint='https://cherry-flight-mwuds.snowy-raven-2483.chatgpt.site/scores'
-async function syncBoard(checkNick=false){
+const host=new URL(endpoint).origin
+const alternate=el('alternate'),updated=el('updated')
+let preferBridge=false
+function stamp(){
+ const last=Number(localStorage.bosovLastSync)
+ updated.textContent=last?'Данные на '+new Date(last).toLocaleString('ru-RU'):''
+}
+function bridge(init,manual){
+ return new Promise((resolve,reject)=>{
+ let frame,peer,done=false
+ const limit=setTimeout(()=>finish(),manual?44000:9500)
+ function finish(rows){
+  if(done)return
+  done=true;clearTimeout(limit)
+  removeEventListener('message',receive)
+  init.signal.removeEventListener('abort',abort)
+  frame?.remove()
+  if(Array.isArray(rows)){preferBridge=!manual;resolve(rows)}else reject(Error('bridge'))
+ }
+ function abort(){finish()}
+ function receive(e){
+  if(e.origin!==host||e.source!==peer)return
+  if(e.data?.type==='bosov.ready')peer.postMessage({type:'bosov.sync',body:init.body},host)
+  if(e.data?.type==='bosov.rows'){if(manual)preferBridge=false;finish(e.data.rows)}
+  if(e.data?.type==='bosov.failed')finish()
+ }
+ addEventListener('message',receive)
+ init.signal.addEventListener('abort',abort,{once:true})
+ if(manual){
+  peer=window.open(host+'/board','_blank')
+  if(!peer)finish()
+ }else{
+  frame=document.createElement('iframe');frame.hidden=true;frame.title='Синхронизация рейтинга'
+  frame.src=host+'/board';document.body.append(frame);peer=frame.contentWindow
+ }
+ })
+}
+async function direct(init){
+ const c=new AbortController(),stop=()=>c.abort()
+ init.signal.addEventListener('abort',stop,{once:true})
+ const timer=setTimeout(stop,6500)
+ try{
+ const r=await fetch(endpoint,{...init,signal:c.signal})
+ if(!r.ok)throw Object.assign(Error(),{status:r.status})
+ const rows=await r.json()
+ if(!Array.isArray(rows))throw Error()
+ return rows
+ }finally{clearTimeout(timer);init.signal.removeEventListener('abort',stop)}
+}
+async function transport(init,manual){
+ if(location.origin===host)return direct(init)
+ if(manual)return bridge(init,true)
+ if(preferBridge){
+ try{return await bridge(init,false)}catch{preferBridge=false;if(init.signal.aborted)throw Error()}
+ }
+ try{return await direct(init)}catch(e){
+ if(init.signal.aborted||e.status===400||e.status===429||navigator.onLine===false)throw e
+ return bridge(init,false)
+ }
+}
+alternate.onclick=()=>syncBoard(false,true)
+
+async function syncBoard(checkNick=false,manual=false,auto=false){
  clearTimeout(retryTimer)
  active?.abort()
- const controller=active=new AbortController(),timer=setTimeout(()=>controller.abort(),15000)
+ const controller=active=new AbortController(),timer=setTimeout(()=>controller.abort(),manual?45000:18000)
  const {token,nick:name,best:points}=profile
  const post=!!name&&points>=0
  showLocal()
- statusLine.textContent=post?'Отправляем рекорд…':'Загружаем рейтинг…'
+ if(!auto)statusLine.textContent=post?'Отправляем рекорд…':'Загружаем рейтинг…'
  let error='',wait=0
  try{
   const init={signal:controller.signal,credentials:'omit',cache:'no-store'}
@@ -346,17 +408,11 @@ async function syncBoard(checkNick=false){
    init.body=JSON.stringify(post?{token,nick:name,score:points}:{check:true,nick:name})
    init.headers={'Content-Type':'text/plain;charset=UTF-8'}
   }
-  const response=await fetch(endpoint,init)
-  if(!response.ok){
-   if(response.status===429)wait=65000
-   error=wait?'Слишком много запросов.':response.status===400?'Сервер отклонил данные. Проверь ник.':'Ошибка рейтинга '+response.status+'.'
-   throw Error()
-  }
-  const rows=await response.json()
+  const rows=await transport(init,manual)
   if(active!==controller)return
   if(!Array.isArray(rows))throw Error()
-  renderRows(rows)
-  try{localStorage.bosovLastBoard=JSON.stringify(rows)}catch{}
+  alternate.style.display="none";renderRows(rows)
+  try{localStorage.bosovLastBoard=JSON.stringify(rows);localStorage.bosovLastSync=Date.now();stamp()}catch{}
   if(post){
    const mine=rows.find(row=>row.mine&&row.nick===name&&row.score>=points)
    if(!mine){error='Сервер не подтвердил рекорд.';throw Error()}
@@ -364,20 +420,24 @@ async function syncBoard(checkNick=false){
    statusLine.textContent='В общем рейтинге · '+mine.place+' место · '+mine.score+' очк.'
   }else statusLine.textContent=name?'Рекорд появится после первого забега.':rows.length?'Топ-100 игроков':'Пока нет результатов'
   failures=0
+  if(board.open)retryTimer=setTimeout(()=>{if(board.open&&!document.hidden)syncBoard(false,false,true)},20000)
  }catch(e){
   if(active!==controller)return
+  if(location.origin!==host)alternate.style.display='block'
+  if(e.status===429){wait=65000;error='Слишком много запросов.'}
+  if(e.status===400)error='Проверь ник и рекорд.'
   const reason=error||(controller.signal.aborted?'Сервер долго не отвечает.':navigator.onLine===false?'Нет интернета.':'Сервер рейтинга недоступен.')
   if(post){profile.pending=true;persist();showLocal()}
   statusLine.textContent=reason+(post?' Рекорд ожидает отправки.':'')+(list.rows.length?' Показана последняя таблица.':'')
-  if((post||board.open)&&navigator.onLine!==false&&failures<5){
-   const delay=wait||[3000,8000,20000,45000,90000][failures]
-   failures++;retryTimer=setTimeout(()=>syncBoard(),delay)
+  if((post||board.open)&&navigator.onLine!==false){
+   const delay=wait||[3000,8000,20000,45000,90000][Math.min(4,failures)]
+   failures++;retryTimer=setTimeout(()=>{if(!document.hidden&&(board.open||profile.pending&&profile.nick))syncBoard()},delay)
   }
  }finally{clearTimeout(timer);if(active===controller)active=null}
 }
 function showBoard(){
  nick.value=profile.nick
- try{renderRows(JSON.parse(localStorage.bosovLastBoard||'[]'))}catch{}
+ try{stamp();renderRows(JSON.parse(localStorage.bosovLastBoard||'[]'))}catch{}
  board.showModal();syncBoard()
 }
 el('profile').onsubmit=e=>{
@@ -391,7 +451,7 @@ el('closeBoard').onclick=()=>board.close()
 function resend(){if((profile.pending&&profile.nick)||board.open){failures=0;syncBoard()}}
 addEventListener('online',resend)
 addEventListener('pageshow',e=>{if(e.persisted)resend()})
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!active&&profile.pending&&profile.nick)resend()})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!active&&(board.open||profile.pending&&profile.nick))resend()})
 if(profile.pending&&profile.nick)syncBoard()
 function draw(){
 if(ideas.hidden!==(mode!=='menu'))ideas.hidden=mode!=='menu';
