@@ -1,0 +1,36 @@
+name: Refresh public leaderboard
+on:
+  schedule:
+    - cron: '3,13,23,33,43,53 * * * *'
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/leaderboard.yml']
+permissions:
+  contents: write
+concurrency: public-leaderboard
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy only public positions, names and scores
+        run: |
+          python3 - <<'PY'
+          import json,time,pathlib,urllib.request
+          p=pathlib.Path("leaderboard.json")
+          with urllib.request.urlopen("https://cherry-flight-mwuds.snowy-raven-2483.chatgpt.site/scores",timeout=20) as res:
+              data=json.load(res)
+          assert isinstance(data,list) and 0<len(data)<=100
+          rows=[]
+          for i,r in enumerate(data,1):
+              assert r["place"]==i and isinstance(r["nick"],str) and len(r["nick"])<=18 and type(r["score"]) is int and 0<=r["score"]<=100000
+              rows.append({k:r[k] for k in ("place","nick","score")})
+          if not p.exists() or json.loads(p.read_text())["rows"]!=rows:
+              p.write_text(json.dumps(dict(at=int(time.time()*1000),rows=rows),ensure_ascii=False,indent=2)+"\n")
+          PY
+          git add leaderboard.json
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Refresh public scores"
+            git push origin HEAD:main
+          fi
