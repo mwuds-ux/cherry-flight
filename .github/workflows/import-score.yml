@@ -12,7 +12,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   import:
-    if: github.event_name == 'push' || github.event.issue.title == 'BAR: score'
+    if: >-
+      github.event_name == 'push' || github.event.issue.title == 'BAR: score'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
