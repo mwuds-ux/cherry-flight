@@ -304,7 +304,7 @@ try{profile=JSON.parse(localStorage.bosovProfile||'{}')||{}}catch{}
 if(!profile.token)profile.token=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
 profile.nick=profile.nick||''
 profile.best=Number.isSafeInteger(profile.best)?profile.best:-1
-if(profile.nick&&profile.best<0){profile.best=0;profile.pending=true}
+
 if(best>0&&best>profile.best){profile.best=best;profile.pending=true}
 function persist(){
  try{
@@ -331,7 +331,7 @@ const relayURL='https://boss-score-bridge.lovable.app/api/scores'
 const updated=el('updated')
 const publicJwk={"kty":"RSA","n":"5DINtGePT_6PtQKKu7W4ZwMY0LmjSIZplUatqJ7Skc4SmknW_TUr9m48x0rZP6MkfiLnI3iOVpMRLhdJJIMPmam-bPy1-_ThV7ZzatEa6F-ObyMWUjKAWfpY18yYqgVNt3AJXKLBtVCsfCEkDUL0voKNl9I2Oz95ThsTJc7PpPjdAf50QR9QSWZOuUBXJgCbTKu-BW-_4m77M1VckjCUsbGQK6cMnB5LGMtpH6gE41lTUrAVI7OKYMXBrkPx-HkWLRi-64fAdy09gY_O0uSNaPnis-nHxc46HQ2vwMBeAV94ILST6CM9CtpZ-y5c5WVxSLl-kM38l3d2f4-tsR1wUQ","e":"AQAB"}
 let preferred=(!relayURL||location.origin===new URL(directURL).origin)?directURL:relayURL
-const bundled={"at":1798047791446,"rows":[{"place":1,"nick":"JoePeach","score":124},{"place":2,"nick":"Перфокабан","score":67},{"place":3,"nick":"Бывший Модульщик","score":30},{"place":4,"nick":"Test","score":1}]}
+const bundled={"at":1798048397362,"rows":[{"place":1,"nick":"JoePeach","score":124},{"place":2,"nick":"Твой дед","score":111},{"place":3,"nick":"Перфокабан","score":85},{"place":4,"nick":"Бывший Модульщик","score":30},{"place":5,"nick":"Test","score":1}]}
 let lastView=0,liveSinceOpen=false,mirrorNext=0
 function displayScores(rows,at,source){
  if(!Number.isFinite(at)||!Array.isArray(rows)||!rows.length)return
@@ -355,7 +355,10 @@ async function loadMirror(){
  mirrorNext=Date.now()+60000
  const ctl=new AbortController(),watch=setTimeout(()=>ctl.abort(),7000)
  try{
- const res=await fetch('https://raw.githubusercontent.com/mwuds-ux/cherry-flight/main/leaderboard.json',{cache:'no-store',credentials:'omit',signal:ctl.signal})
+ const opts={cache:'no-store',credentials:'omit',signal:ctl.signal}
+ const raw='https://raw.githubusercontent.com/mwuds-ux/cherry-flight/main/leaderboard.json'
+ const from=async url=>{const r=await fetch(url,opts);if(!r.ok)throw Error();return r}
+ const res=await Promise.any((location.origin==='https://mwuds-ux.github.io'?['./leaderboard.json',raw]:[raw]).map(from))
  if(!res.ok)return
  const data=await res.json()
  if(!Number.isSafeInteger(data.at)||!Array.isArray(data.rows)||!data.rows.length||data.rows.length>100||!data.rows.every((r,i)=>r.place===i+1&&typeof r.nick==='string'&&Number.isSafeInteger(r.score)))return
@@ -415,7 +418,6 @@ async function exchange(url,data,signal){
  if(status!==200)throw Object.assign(Error('sync'),{status})
  return checked(rows,data)
 }
-let lastRoute=''
 function send(data,only){
  const routes=only?[only]:[...new Set([preferred,relayURL,directURL,...(location.origin==='https://mwuds-ux.github.io'&&document.createElement?[frameRoute]:[])])]
  return new Promise((resolve,reject)=>{
@@ -437,7 +439,6 @@ function send(data,only){
    exchange(url,data,ctl.signal).then(rows=>{
     if(done)return
     if(!only&&data)preferred=url
-    if(data)lastRoute=url===relayURL?'L':url===directURL?'D':'F'
     end(rows)
    },err=>{
     if(done)return
@@ -465,16 +466,17 @@ async function refreshPublic(){
   const rows=await send(null)
   if(version!==revision)return
   publishRows(rows)
-  if(!profile.nick)statusLine.textContent=profile.best>=0?'Укажи ник, чтобы добавить рекорд.':'Топ-100 игроков'
+  if(profile.best<0&&profile.nick)statusLine.textContent='Нажми «Сохранить», чтобы добавить ник в таблицу.'
+  else if(!profile.nick)statusLine.textContent=profile.best>=0?'Укажи ник, чтобы добавить рекорд.':'Топ-100 игроков'
  }catch{
   if(version!==revision)return
   liveSinceOpen=false
   if(lastView)updated.textContent='Копия от '+new Date(lastView).toLocaleString('ru-RU')
-  if(!profile.nick)statusLine.textContent='Таблица не обновилась. Повторим автоматически.'
+  if(!profile.nick||profile.best<0)statusLine.textContent='Таблица не обновилась. Повторим автоматически.'
   loadMirror()
  }finally{
   reading=false
-  if(board.open&&!document.hidden&&(!profile.nick||pending()))readTimer=setTimeout(refreshPublic,15000)
+  if(board.open&&!document.hidden&&(!profile.nick||profile.best<0||pending()))readTimer=setTimeout(refreshPublic,15000)
  }
 }
 let checkpoint
@@ -499,7 +501,7 @@ function later(ms){
 }
 async function syncBoard(quiet=false){
  clearTimeout(retryTimer)
- if(active||!profile.nick)return
+ if(active||!profile.nick||profile.best<0)return
  active=true
  const {token,nick:name,best:points}=profile
  const writing=pending()
@@ -523,7 +525,7 @@ async function syncBoard(quiet=false){
   persist();showLocal()
   if(pending()){requested=true;return}
   statusLine.textContent='В общем рейтинге · '+mine.place+' место · '+mine.score+' очк.'
-  updated.textContent+=' · '+lastRoute
+  updated.textContent+=' · подтверждено сервером'
  }catch(e){
   if(board.open&&!reading)refreshPublic()
   delay=e.status===429?65000:[5000,15000,30000,60000][Math.min(failures++,3)]
@@ -537,7 +539,7 @@ async function syncBoard(quiet=false){
 function showBoard(){
  nick.value=profile.nick
  initialRows()
- board.showModal();showLocal()
+ board.showModal();showLocal();loadMirror()
  statusLine.textContent=pending()?'Сохраняем рекорд…':'Обновляем таблицу…'
  refreshPublic()
  syncBoard()
