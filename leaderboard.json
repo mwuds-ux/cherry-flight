@@ -1,5 +1,5 @@
 {
-  "at": 1798132924478,
+  "at": 1798148441418,
   "rows": [
     {
       "place": 1,
@@ -23,31 +23,36 @@
     },
     {
       "place": 5,
+      "nick": "MitraFan",
+      "score": 180
+    },
+    {
+      "place": 6,
       "nick": "JoePeach1",
       "score": 124
     },
     {
-      "place": 6,
+      "place": 7,
       "nick": "Чужой дед",
       "score": 50
     },
     {
-      "place": 7,
+      "place": 8,
       "nick": "Бывший Модульщик",
       "score": 30
     },
     {
-      "place": 8,
+      "place": 9,
       "nick": "Test 2.1",
       "score": 30
     },
     {
-      "place": 9,
+      "place": 10,
       "nick": "Test",
       "score": 1
     },
     {
-      "place": 10,
+      "place": 11,
       "nick": "абракадабра",
       "score": 0
     }
