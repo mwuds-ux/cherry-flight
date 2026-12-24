@@ -1,43 +1,48 @@
 {
-  "at": 1798102686848,
+  "at": 1798108329918,
   "rows": [
     {
       "place": 1,
+      "nick": "Твой дед",
+      "score": 150
+    },
+    {
+      "place": 2,
+      "nick": "Грустный шкаф",
+      "score": 134
+    },
+    {
+      "place": 3,
       "nick": "JoePeach1",
       "score": 124
     },
     {
-      "place": 2,
+      "place": 4,
       "nick": "Перфокабан",
       "score": 124
     },
     {
-      "place": 3,
-      "nick": "Твой дед",
-      "score": 111
-    },
-    {
-      "place": 4,
+      "place": 5,
       "nick": "Чужой дед",
       "score": 50
     },
     {
-      "place": 5,
+      "place": 6,
       "nick": "Бывший Модульщик",
       "score": 30
     },
     {
-      "place": 6,
+      "place": 7,
       "nick": "Test 2.1",
       "score": 30
     },
     {
-      "place": 7,
+      "place": 8,
       "nick": "Test",
       "score": 1
     },
     {
-      "place": 8,
+      "place": 9,
       "nick": "абракадабра",
       "score": 0
     }
