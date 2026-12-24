@@ -1,5 +1,5 @@
 {
-  "at": 1798092560137,
+  "at": 1798102686848,
   "rows": [
     {
       "place": 1,
@@ -18,21 +18,26 @@
     },
     {
       "place": 4,
+      "nick": "Чужой дед",
+      "score": 50
+    },
+    {
+      "place": 5,
       "nick": "Бывший Модульщик",
       "score": 30
     },
     {
-      "place": 5,
+      "place": 6,
       "nick": "Test 2.1",
       "score": 30
     },
     {
-      "place": 6,
+      "place": 7,
       "nick": "Test",
       "score": 1
     },
     {
-      "place": 7,
+      "place": 8,
       "nick": "абракадабра",
       "score": 0
     }
