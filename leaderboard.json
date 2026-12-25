@@ -1,5 +1,5 @@
 {
-  "at": 1798190582511,
+  "at": 1798195632142,
   "rows": [
     {
       "place": 1,
@@ -8,38 +8,38 @@
     },
     {
       "place": 2,
+      "nick": "УЗДП",
+      "score": 565
+    },
+    {
+      "place": 3,
       "nick": "Твой дед",
       "score": 322
     },
     {
-      "place": 3,
+      "place": 4,
       "nick": "defox",
       "score": 235
     },
     {
-      "place": 4,
+      "place": 5,
       "nick": "Грустный шкаф",
       "score": 210
     },
     {
-      "place": 5,
+      "place": 6,
       "nick": "MitraFan",
       "score": 180
     },
     {
-      "place": 6,
+      "place": 7,
       "nick": "Serge",
       "score": 170
     },
     {
-      "place": 7,
+      "place": 8,
       "nick": "КИА",
       "score": 155
-    },
-    {
-      "place": 8,
-      "nick": "УЗДП",
-      "score": 145
     },
     {
       "place": 9,
@@ -48,26 +48,31 @@
     },
     {
       "place": 10,
+      "nick": "Hugo Bossov",
+      "score": 90
+    },
+    {
+      "place": 11,
       "nick": "Чужой дед",
       "score": 50
     },
     {
-      "place": 11,
+      "place": 12,
       "nick": "Бывший Модульщик",
       "score": 30
     },
     {
-      "place": 12,
+      "place": 13,
       "nick": "Test 2.1",
       "score": 30
     },
     {
-      "place": 13,
+      "place": 14,
       "nick": "Test",
       "score": 1
     },
     {
-      "place": 14,
+      "place": 15,
       "nick": "абракадабра",
       "score": 0
     }
