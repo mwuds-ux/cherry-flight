@@ -1,5 +1,5 @@
 {
-  "at": 1798220499991,
+  "at": 1798222448392,
   "rows": [
     {
       "place": 1,
@@ -23,33 +23,33 @@
     },
     {
       "place": 5,
+      "nick": "Биграшнбоссов",
+      "score": 230
+    },
+    {
+      "place": 6,
       "nick": "Грустный шкаф",
       "score": 210
     },
     {
-      "place": 6,
+      "place": 7,
       "nick": "ХОБА",
       "score": 198
     },
     {
-      "place": 7,
+      "place": 8,
       "nick": "MitraFan",
       "score": 180
     },
     {
-      "place": 8,
+      "place": 9,
       "nick": "Serge",
       "score": 170
     },
     {
-      "place": 9,
+      "place": 10,
       "nick": "КИА",
       "score": 155
-    },
-    {
-      "place": 10,
-      "nick": "Биграшнбоссов",
-      "score": 140
     },
     {
       "place": 11,
